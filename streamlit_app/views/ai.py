@@ -158,10 +158,13 @@ AI_CONTRIBUTION = pd.DataFrame({'Member': ['박선우', '송현정', '한우영'
                   'script, and built the supply-response scatter plot (tab 2), checked the results three ways (tab '
                   '4) and wrote the key insight with actions for airlines (tab 5). Finally, I merged the code of '
                   'each tab (PCA, Data 1 and Data 2) into one app and gave all tabs the same layout and design.',
-                  'Worked with 송현정 on the PCA tab: developed the analysis further, filled in parts where the '
-                  'explanations were missing, changed the UI and looked for insights. In Data 2, built the story and '
-                  'the presentation flow with 송현정 from the data we collected together, then found the visualisations '
-                  'that best explain each of our tabs and organised the content.',
+                  'I collected the Melon year-end chart lyrics for 2014–2025 (12 years, 1,200 songs) by web crawling,'
+                  'and deployed the Streamlit version of our app on Streamlit Community Cloud through my GitHub repository. '
+                  'On the PCA tab, I worked with 송현정: I came up with ways to improve classification accuracy and applied them,'
+                  'filled in parts where the explanations were missing, renewed the UI and reorganised the content into clearer tabs, '
+                  'and looked for insights. For Data 2, I collected the Incheon Airport flight data for 2019–2025 and organised it'
+                  'into a CSV file. With 송현정, I worked out the topic of Data 2 and built the story and presentation flow,'
+                  'then made visualisations that fit the content of each tab and wrote the explanations for them.',
                   'I collected the Data 1 lyrics, extending the Melon year-end chart lyrics from 11 to 20 years '
                   'through web crawling and newly collecting 20 years of Billboard lyrics. I was responsible for the '
                   'scene analysis: I found the scenes in lyrics with an NMF topic model, designed an analysis that '
