@@ -27,6 +27,7 @@ def d1_css():
     a.v8-go:hover { background:#17181c; color:#fff !important; }
     .svc-bar a.v8-go { color:#fff !important; background:transparent; border-color:#d9dbe0; margin-right:8px; }
     .f1-warn { background:#fff7e0; border:1px solid #f0c060; border-radius:10px; padding:8px 12px; font-size:14.5px; margin:8px 0; }
+    @media (min-width: 640px) { div[data-testid="stColumn"]:has(.st-key-d1procnav) { position:sticky; top:4.5rem; align-self:flex-start; z-index:2; } }
     .f1-look { font-size:14px; color:#3b3f47; background:#f5f6f8; border-radius:10px; padding:8px 12px; margin:6px 0; }
     .v8 .aflow { display:flex; align-items:stretch; gap:6px; flex-wrap:wrap; margin:10px 0; }
     .v8 .aflow > div { flex:1; min-width:140px; border:1px solid #e2e4e8; border-radius:12px; padding:10px 12px; font-size:14px; }
@@ -391,7 +392,7 @@ elif tab == TABS[2]:
     help_text("We checked six things in order. ①–③ are the emotion analysis, ④–⑥ are the scene analysis. Click a "
               "sub-topic in the list on the left.")
     left, right = st.columns([3, 9])
-    with left:
+    with left, st.container(key="d1procnav"):   # key -> class st-key-d1procnav (sticky list, CSS in d1_css)
         st.caption("Emotion analysis: ① – ③ · Scene analysis: introduction, ④ – ⑥")
         proc = st.radio("Sub-topic", PROC, key="proc", label_visibility="collapsed")
     with right, st.container(border=True):
