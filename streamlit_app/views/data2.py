@@ -26,6 +26,7 @@ md("""<style>
 .d2-why { background: #FBF8F4; border-left: 4px solid #7A5C45; border-radius: 8px; padding: 10px 14px; margin: 6px 0 12px; color: #4A3222; }
 .d2-why b { color: #7A5C45; }
 .d2-insight-headline { font-size: 1.2rem; font-weight: 650; color: #4A3222; margin: 4px 0 14px; }
+.xp-learned { margin-bottom: 16px; }   /* keep the box off the card border at the end of a tab */
 </style>""")
 
 
