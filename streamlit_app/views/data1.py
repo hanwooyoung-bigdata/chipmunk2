@@ -27,6 +27,7 @@ def d1_css():
     a.v8-go:hover { background:#17181c; color:#fff !important; }
     .svc-bar a.v8-go { color:#fff !important; background:transparent; border-color:#d9dbe0; margin-right:8px; }
     .f1-warn { background:#fff7e0; border:1px solid #f0c060; border-radius:10px; padding:8px 12px; font-size:14.5px; margin:8px 0; }
+    .st-key-d1gohidden { display:none !important; }
     @media (min-width: 640px) { div[data-testid="stColumn"]:has(.st-key-d1procnav) { position:sticky; top:4.5rem; align-self:flex-start; z-index:2; } }
     .f1-look { font-size:14px; color:#3b3f47; background:#f5f6f8; border-radius:10px; padding:8px 12px; margin:6px 0; }
     .v8 .aflow { display:flex; align-items:stretch; gap:6px; flex-wrap:wrap; margin:10px 0; }
@@ -191,23 +192,47 @@ ss.setdefault("proc", PROC[0])
 ss.setdefault("recview", "home")
 ss.setdefault("apx", "Scenes")
 ss.setdefault("apx_rec", "Feature 1 · Find by scene and emotion")
-scroll_to = None
+GO_TARGETS = ["t1", "t2", "t3", "rec", "apx", "apx1", "apx2", "apx3", "apx4", "body", "ar1", "ar1_3", "a2"]
 
-qp = st.query_params
-if "go" in qp or "tab" in qp:
-    g = qp.get("go") or qp.get("tab")
+
+def apply_go(g):
+    """Switch section for a 'v8-go' target. Returns the element id to scroll to ('__top__' = top of the page)."""
+    target = "__top__"
     if g in TAB_IDS:
         ss["d1tab"] = TAB_IDS[g]
     if g in ("apx1", "apx2", "apx3", "apx4"):
-        ss["d1tab"], ss["apx"], scroll_to = "Appendix", "Scenes", g
-    elif g == "body":
+        ss["d1tab"], ss["apx"], target = "Appendix", "Scenes", g
+    elif g == "body":   # back to the scene sub-topic the reader came from (default: scene introduction)
         ss["d1tab"] = "3. Analysis Process"
+        last = ss.get("_last_proc")
+        ss["proc"] = last if last in PROC[3:] else PROC[3]
     elif g in ("ar1", "ar1_3", "a2"):
         ss["d1tab"], ss["apx"] = "Appendix", "Recommendations"
         ss["apx_rec"] = ("Feature 2 · Find by pop song (B. Recommendation methods and validation)" if g == "a2"
                          else "Feature 1 · Find by scene and emotion")
-        scroll_to = "ar1_3" if g == "ar1_3" else None
+        if g == "ar1_3":
+            target = "ar1_3"
+    return target
+
+
+def go_click(g):
+    """Callback of the hidden buttons the 'v8-go' links press (moves without reloading the page)."""
+    ss["_scroll_to"] = apply_go(g)
+    ss["_scroll_n"] = ss.get("_scroll_n", 0) + 1
+
+
+scroll_to = ss.pop("_scroll_to", None)
+
+qp = st.query_params
+if "go" in qp or "tab" in qp:   # fallback: a link opened as a URL still works
+    scroll_to = apply_go(qp.get("go") or qp.get("tab"))
+    ss["_scroll_n"] = ss.get("_scroll_n", 0) + 1
     st.query_params.clear()
+
+# hidden buttons: a click on a 'v8-go' link presses the matching one (script at the end of this file)
+with st.container(key="d1gohidden"):
+    for _g in GO_TARGETS:
+        st.button(_g, key=f"d1go_{_g}", on_click=go_click, args=(_g,))
 
 # ---- header -----------------------------------------------------------------------------------------
 with st.container(border=True):
@@ -394,7 +419,9 @@ elif tab == TABS[2]:
     left, right = st.columns([3, 9])
     with left, st.container(key="d1procnav"):   # key -> class st-key-d1procnav (sticky list, CSS in d1_css)
         st.caption("Emotion analysis: ① – ③ · Scene analysis: introduction, ④ – ⑥")
-        proc = st.radio("Sub-topic", PROC, key="proc", label_visibility="collapsed")
+        proc = st.radio("Sub-topic", PROC, key="proc", label_visibility="collapsed",
+                        on_change=lambda: ss.update(_proc_top=ss.get("_proc_top", 0) + 1,      # scroll to top on change
+                                                    _last_proc=ss["proc"]))
     with right, st.container(border=True):
         if proc == PROC[0]:
             H("<h3>① Korean songs' emotions are coming to resemble pop songs' emotions</h3>")
@@ -1015,10 +1042,47 @@ else:
                      "weak and recommendations pile onto the same songs. K-pop songs with more English are recommended more "
                      "often, so English lyrics act as the link between the two charts.")
 
-# scroll to the section a 'v8-go' link pointed at
-if scroll_to:
-    components.html(f"""<script>
+# scroll back to the top when a sub-topic in the Analysis Process list is chosen
+if ss.get("_proc_top", 0) != ss.get("_proc_top_done", 0):
+    ss["_proc_top_done"] = ss["_proc_top"]
+    components.html(f"""<script>/* {ss["_proc_top"]} */
       setTimeout(function() {{
-        const el = window.parent.document.getElementById('{scroll_to}');
-        if (el) el.scrollIntoView({{behavior: 'smooth', block: 'start'}});
+        const d = window.parent.document;
+        ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main'].forEach(function(q) {{
+          const el = d.querySelector(q); if (el) el.scrollTo({{top: 0, behavior: "smooth"}});
+        }});
+        window.parent.scrollTo({{top: 0, behavior: "smooth"}});
+      }}, 300);</script>""", height=0)
+
+# 'v8-go' links: press the hidden button instead of reloading the page (no blank screen, session kept)
+components.html("""<script>
+  (function() {
+    const w = window.parent, d = w.document;
+    if (w.__d1goInstalled) return;
+    w.__d1goInstalled = true;
+    const s = d.createElement('script');
+    s.textContent = `document.addEventListener('click', function(e) {
+      const a = e.target.closest ? e.target.closest('a.v8-go') : null;
+      if (!a) return;
+      const m = (a.getAttribute('href') || '').match(/[?&]go=([A-Za-z0-9_]+)/);
+      if (!m) return;
+      const b = document.querySelector('.st-key-d1go_' + m[1] + ' button');
+      if (!b) return;          // no hidden button: let the link reload the page as before
+      e.preventDefault();
+      b.click();
+    }, true);`;
+    d.head.appendChild(s);
+  })();</script>""", height=0)
+
+# scroll to the section a 'v8-go' link pointed at (or to the top)
+if scroll_to:
+    components.html(f"""<script>/* {ss.get("_scroll_n", 0)} */
+      setTimeout(function() {{
+        const d = window.parent.document;
+        const el = '{scroll_to}' === '__top__' ? null : d.getElementById('{scroll_to}');
+        if (el) {{ el.scrollIntoView({{behavior: 'smooth', block: 'start'}}); return; }}
+        ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main'].forEach(function(q) {{
+          const m = d.querySelector(q); if (m) m.scrollTo({{top: 0, behavior: 'smooth'}});
+        }});
+        window.parent.scrollTo({{top: 0, behavior: 'smooth'}});
       }}, 900);</script>""", height=0)
