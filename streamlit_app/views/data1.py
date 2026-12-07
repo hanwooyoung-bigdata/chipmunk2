@@ -28,6 +28,10 @@ def d1_css():
     .svc-bar a.v8-go { color:#fff !important; background:transparent; border-color:#d9dbe0; margin-right:8px; }
     .f1-warn { background:#fff7e0; border:1px solid #f0c060; border-radius:10px; padding:8px 12px; font-size:14.5px; margin:8px 0; }
     .st-key-d1gohidden { display:none !important; }
+    .st-key-to_f1, .st-key-to_f2 { align-self: flex-end; }
+    div[data-testid="stLayoutWrapper"]:has(> .st-key-svccard1), div[data-testid="stLayoutWrapper"]:has(> .st-key-svccard2) { flex: 1 1 auto; }
+    .st-key-svccard1, .st-key-svccard2 { height: 100%; }
+    .st-key-svccard1 > div:last-child, .st-key-svccard2 > div:last-child { margin-top: auto; }
     @media (min-width: 640px) { div[data-testid="stColumn"]:has(.st-key-d1procnav) { position:sticky; top:4.5rem; align-self:flex-start; z-index:2; } }
     .f1-look { font-size:14px; color:#3b3f47; background:#f5f6f8; border-radius:10px; padding:8px 12px; margin:6px 0; }
     .v8 .aflow { display:flex; align-items:stretch; gap:6px; flex-wrap:wrap; margin:10px 0; }
@@ -135,9 +139,9 @@ def balance(s, tags=("div", "details", "ul", "ol", "table")):
     return "".join(out) + "".join(f"</{t}>" for t in reversed(stack))
 
 
-def render_v8(key):
+def render_v8(key, html=None):
     """A scene page from scene_v8_ui.R: HTML text with graphs in between (two graphs sit inside fold-outs)."""
-    raw = go_links(D.HTML[key]).strip()
+    raw = go_links(html if html is not None else D.HTML[key]).strip()
     m = re.match(r'<div class="([^"]+)">', raw)
     cls = m.group(1)
     body = raw[m.end():]
@@ -192,7 +196,9 @@ ss.setdefault("proc", PROC[0])
 ss.setdefault("recview", "home")
 ss.setdefault("apx", "Scenes")
 ss.setdefault("apx_rec", "Feature 1 · Find by scene and emotion")
-GO_TARGETS = ["t1", "t2", "t3", "rec", "apx", "apx1", "apx2", "apx3", "apx4", "body", "ar1", "ar1_3", "a2"]
+GO_TARGETS = ["t1", "t2", "t3", "rec", "apx", "apx1", "apx2", "apx3", "apx4", "body", "ar1", "ar1_3", "a2", "back"]
+APX_GO = ("apx1", "apx2", "apx3", "apx4", "ar1", "ar1_3", "a2")          # targets inside the Appendix
+KEEP = ("proc", "f1_scene", "f1_emo", "f1_eng", "bmode", "letter")        # screen state restored by "back"
 
 
 def apply_go(g):
@@ -215,10 +221,42 @@ def apply_go(g):
     return target
 
 
+def ret_label():
+    """Short name of the place the reader left for the Appendix (shown on the back buttons)."""
+    tab = ss.get("d1tab")
+    if tab == "3. Analysis Process":
+        pr = ss.get("proc", "")
+        return pr[0] if pr[:1] in "①②③④⑤⑥" else "Scene analysis, introduction"
+    if tab == "Recommendations":
+        return {"f1": "Feature 1", "f2": "Feature 2"}.get(ss.get("recview"), "Recommendations")
+    return tab
+
+
 def go_click(g):
     """Callback of the hidden buttons the 'v8-go' links press (moves without reloading the page)."""
-    ss["_scroll_to"] = apply_go(g)
+    if g == "back":                                   # return to the exact place the reader left
+        ret = ss.pop("_ret", None)
+        if ret:
+            for k, v in ret["state"].items():
+                ss[k] = v
+            ss["_scroll_to"] = "__restore__"
+        else:
+            ss["_scroll_to"] = apply_go("rec" if ss.get("apx") == "Recommendations" else "body")
+    else:
+        if g in APX_GO and ss.get("d1tab") != "Appendix":   # remember where the reader was
+            state = {"d1tab": ss.get("d1tab"), "recview": ss.get("recview")}
+            state.update({k: ss[k] for k in KEEP if k in ss})
+            ss["_ret"] = {"state": state, "label": ret_label()}
+        ss["_scroll_to"] = apply_go(g)
     ss["_scroll_n"] = ss.get("_scroll_n", 0) + 1
+
+
+def back_row(default, top=False):
+    """'Back' button for the Appendix: to the place the reader came from, or to the default page."""
+    ret = ss.get("_ret")
+    lab = f"← Back to where you were reading ({ret['label']})" if ret else default
+    style = "" if top else " style='margin:22px 0 4px'"
+    return f"<div class='gorow'{style}><a class='v8-go' data-go='back'>{_html.escape(lab)}</a></div>"
 
 
 scroll_to = ss.pop("_scroll_to", None)
@@ -420,9 +458,9 @@ elif tab == TABS[2]:
     with left, st.container(key="d1procnav"):   # key -> class st-key-d1procnav (sticky list, CSS in d1_css)
         st.caption("Emotion analysis: ① – ③ · Scene analysis: introduction, ④ – ⑥")
         proc = st.radio("Sub-topic", PROC, key="proc", label_visibility="collapsed",
-                        on_change=lambda: ss.update(_proc_top=ss.get("_proc_top", 0) + 1,      # scroll to top on change
-                                                    _last_proc=ss["proc"]))
-    with right, st.container(border=True):
+                        on_change=lambda: ss.update(_scroll_to="__content__", _last_proc=ss["proc"],  # title to top
+                                                    _scroll_n=ss.get("_scroll_n", 0) + 1))
+    with right, st.container(border=True, key="d1procbody"):
         if proc == PROC[0]:
             H("<h3>① Korean songs' emotions are coming to resemble pop songs' emotions</h3>")
             well("<b>What we confirmed</b><br>The distance between the average emotion mixes of the two charts decreased "
@@ -716,7 +754,7 @@ elif tab == TABS[3]:
     def svc_bar(name, appendix_go, other_label, other_view):
         H(go_links(f"<div class='svc-bar'><span class='nm'>{name}</span>"
                    f"<span><a class='v8-go' data-go='{appendix_go}'>How recommendations work (Appendix) →</a></span></div>"))
-        c1, c2, _ = st.columns([2, 3, 5])
+        c1, c2 = st.columns(2)              # other-feature button sits at the right end (CSS in d1_css)
         c1.button("← Choose a feature", on_click=lambda: ss.update(recview="home"), key=f"home_{other_view}")
         c2.button(other_label, on_click=lambda: ss.update(recview=other_view), key=f"to_{other_view}")
 
@@ -724,13 +762,13 @@ elif tab == TABS[3]:
         H("<div class='svc-home'><h2>How would you like to find K-pop?</h2><div class='sub'>Choose one of the two "
           "recommendation features. Once inside, you can switch right away with the buttons at the top.</div></div>")
         a, b = st.columns(2)
-        with a, st.container(border=True):
+        with a, st.container(border=True, key="svccard1"):   # the two cards share one height (CSS in d1_css)
             H(f"<div class='svc-card'><span class='k'>Feature 1</span><span class='t'>Find by scene and emotion</span>"
               f"<span class='d'>Choose a scene in the song ({scn_en('이별의 아픔')}, {scn_en('자연·풍경')} …) and the emotion "
               "you want to feel (Sad, Gleeful …), and we pick the 5 K-pop songs that best match that combination.</span>"
               f"<span class='ex'>e.g. {scn_en('이별의 아픔')} × Sad, {scn_en('자기 주장·당당함')} × Confident</span></div>")
             st.button("Open Feature 1 →", on_click=lambda: ss.update(recview="f1"), type="primary", key="go_f1")
-        with b, st.container(border=True):
+        with b, st.container(border=True, key="svccard2"):
             H("<div class='svc-card'><span class='k k2'>Feature 2</span><span class='t'>Find by a pop song you like</span>"
               "<span class='d'>Choose one Billboard song and we pick the 5 K-pop songs with the most similar emotion mix. We "
               "also show whether the similarity comes from the English or the Korean lyrics.</span>"
@@ -921,7 +959,14 @@ else:
     apx = st.radio("Appendix", ["Scenes", "Recommendations"], horizontal=True, key="apx", label_visibility="collapsed")
     with st.container(border=True):
         if apx == "Scenes":
-            render_v8("sc_apx")
+            h = D.HTML["sc_apx"].replace("<div class='gorow'><a class='v8-go' data-go='body'>← Back to the scene analysis</a></div>",
+                                         back_row("← Back to the scene analysis", top=True))
+            for n in (2, 3, 4):                       # end of Appendix 1, 2, 3
+                h = h.replace(f"<div class='step' id='apx{n}'>", back_row("← Back to the scene analysis") +
+                              f"<div class='step' id='apx{n}'>")
+            h = h.rstrip()
+            h = h[:h.rfind("</div>")] + back_row("← Back to the scene analysis") + "</div>"   # end of Appendix 4
+            render_v8("sc_apx", h)
         else:
             sub = st.radio("Feature", ["Feature 1 · Find by scene and emotion",
                                        "Feature 2 · Find by pop song (B. Recommendation methods and validation)"],
@@ -929,7 +974,7 @@ else:
             if sub.startswith("Feature 1"):
                 n_sc = len(D.SC["songs"])
                 H(go_links(
-                    "<div class='v8 v8-a'><div class='gorow'><a class='v8-go' data-go='rec'>← Back to recommendations</a></div>"
+                    "<div class='v8 v8-a'>" + back_row("← Back to recommendations", top=True) +
                     "<h3>Feature 1 · Find by scene and emotion</h3><p class='qline'>The scenes and emotions found in the analysis "
                     "are used directly as inputs for recommendations. Organized in the order of questions a user might ask.</p>"
                     "<div class='step'><div class='sh'><span class='stag'>Feature 1-1</span><h4>How are recommendations picked?</h4>"
@@ -975,10 +1020,11 @@ else:
                     "combinations have hardly any strong songs</b> (weak in Feature 1-3). In that case a notice appears on the "
                     "Feature 1 screen.</li><li><b>The YouTube button</b> opens search results for the artist and title. It may "
                     "not be the official video.</li></ul></div></div>")
+                H(go_links("<div class='v8'>" + back_row("← Back to recommendations") + "</div>"))
             else:
                 MT = R["methods"]["m"]
-                H(go_links("<div class='v8'><div class='gorow'><a class='v8-go' data-go='rec'>← Back to recommendations</a>"
-                           "</div></div><h2>Comparing and validating recommendation methods</h2>"
+                H(go_links("<div class='v8'>" + back_row("← Back to recommendations", top=True) +
+                           "</div><h2>Comparing and validating recommendation methods</h2>"
                            "<h2>Which method should we recommend with?</h2>"))
                 sec("Comparing three recommendation methods (top 5 picked for each of the 1,702 Billboard songs)")
                 ms = {"cos": "Cosine similarity", "top12": "Top-1·2 emotion match", "hyb": "Hybrid method"}
@@ -1041,48 +1087,51 @@ else:
                      "But for Hopeful·Earnest·Gleeful songs, which are common in pop, K-pop has few similar songs, so the link is "
                      "weak and recommendations pile onto the same songs. K-pop songs with more English are recommended more "
                      "often, so English lyrics act as the link between the two charts.")
+                H(go_links("<div class='v8'>" + back_row("← Back to recommendations") + "</div>"))
 
-# scroll back to the top when a sub-topic in the Analysis Process list is chosen
-if ss.get("_proc_top", 0) != ss.get("_proc_top_done", 0):
-    ss["_proc_top_done"] = ss["_proc_top"]
-    components.html(f"""<script>/* {ss["_proc_top"]} */
-      setTimeout(function() {{
-        const d = window.parent.document;
-        ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main'].forEach(function(q) {{
-          const el = d.querySelector(q); if (el) el.scrollTo({{top: 0, behavior: "smooth"}});
-        }});
-        window.parent.scrollTo({{top: 0, behavior: "smooth"}});
-      }}, 300);</script>""", height=0)
-
-# 'v8-go' links: press the hidden button instead of reloading the page (no blank screen, session kept)
+# 'v8-go' links press the hidden buttons instead of reloading the page (no blank screen, state kept).
+# Installed once into the app page: also remembers the scroll position for the Appendix 'back' buttons,
+# and scrolls with the app's top bar taken into account, so a title lands just below it.
 components.html("""<script>
-  (function() {
-    const w = window.parent, d = w.document;
-    if (w.__d1goInstalled) return;
-    w.__d1goInstalled = true;
-    const s = d.createElement('script');
-    s.textContent = `document.addEventListener('click', function(e) {
+(function() {
+  const w = window.parent;
+  if (w.__d1nav === 3) return;
+  w.__d1nav = 3;
+  function install() {
+    const main = () => document.querySelector('[data-testid="stMain"]') || document.scrollingElement;
+    window.__d1scroll = function(t) {
+      const m = main(), hd = document.querySelector('[data-testid="stHeader"]');
+      const off = (hd ? hd.getBoundingClientRect().height : 0) + 12;
+      let y = 0;
+      if (t === '__restore__') y = window.__d1retScroll || 0;
+      else if (t !== '__top__') {
+        const el = t === '__content__' ? document.querySelector('.st-key-d1procbody') : document.getElementById(t);
+        if (el) y = m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - off;
+      }
+      m.scrollTo({top: Math.max(0, y), behavior: t === '__restore__' ? 'auto' : 'smooth'});
+    };
+    document.addEventListener('click', function(e) {
       const a = e.target.closest ? e.target.closest('a.v8-go') : null;
       if (!a) return;
       const m = (a.getAttribute('href') || '').match(/[?&]go=([A-Za-z0-9_]+)/);
       if (!m) return;
       const b = document.querySelector('.st-key-d1go_' + m[1] + ' button');
-      if (!b) return;          // no hidden button: let the link reload the page as before
+      if (!b) return;                    // no hidden button: the link reloads the page as before
       e.preventDefault();
+      if (m[1] !== 'back' && !document.querySelector('.v8-go[href*="go=back"]'))
+        window.__d1retScroll = main().scrollTop;   // leaving the main text: remember where we were
       b.click();
-    }, true);`;
-    d.head.appendChild(s);
-  })();</script>""", height=0)
+    }, true);
+  }
+  const s = w.document.createElement('script');
+  s.textContent = '(' + install.toString() + ')();';
+  w.document.head.appendChild(s);
+})();
+</script>""", height=0)
 
-# scroll to the section a 'v8-go' link pointed at (or to the top)
 if scroll_to:
-    components.html(f"""<script>/* {ss.get("_scroll_n", 0)} */
-      setTimeout(function() {{
-        const d = window.parent.document;
-        const el = '{scroll_to}' === '__top__' ? null : d.getElementById('{scroll_to}');
-        if (el) {{ el.scrollIntoView({{behavior: 'smooth', block: 'start'}}); return; }}
-        ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main'].forEach(function(q) {{
-          const m = d.querySelector(q); if (m) m.scrollTo({{top: 0, behavior: 'smooth'}});
-        }});
-        window.parent.scrollTo({{top: 0, behavior: 'smooth'}});
-      }}, 900);</script>""", height=0)
+    components.html(f"""<script>/* {ss.get("_scroll_n", 0)} {scroll_to} */
+      const go = () => window.parent.__d1scroll && window.parent.__d1scroll('{scroll_to}');
+      setTimeout(go, 700);
+      if ('{scroll_to}' === '__restore__') setTimeout(go, 1600);   // again once the graphs have loaded
+    </script>""", height=0)
