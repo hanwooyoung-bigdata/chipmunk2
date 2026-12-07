@@ -446,7 +446,9 @@ elif tab == TABS[1]:
           "emotion.</span></div><div class='fn'><span class='k k2'>Feature 2</span><span><b>(Find by a pop song you like)</b> "
           ": Choose a Billboard song, and it finds the 5 K-pop songs with the most similar emotion mix, and shows whether "
           "that similarity comes from the English or the Korean lyrics.</span></div></div>")
-        st.button("Open recommendations →", on_click=lambda: ss.update(d1tab="Recommendations"), type="primary")
+        st.button("Open recommendations →", type="primary",   # always opens the "How would you like to find K-pop?" screen
+                  on_click=lambda: ss.update(d1tab="Recommendations", recview="home", _scroll_to="__top__",
+                                             _scroll_n=ss.get("_scroll_n", 0) + 1))
 
 # =====================================================================================================
 #  3. Analysis Process
